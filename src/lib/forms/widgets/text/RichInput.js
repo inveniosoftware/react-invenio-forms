@@ -25,6 +25,7 @@ function RichInputComponent(props) {
     helpText: helpTextProp,
     labelIcon: labelIconProp,
     optimized = true,
+    locale,
   } = props;
 
   const helpText = helpTextProp ?? description;
@@ -38,6 +39,7 @@ function RichInputComponent(props) {
         required={required}
         disabled={disabled}
         editorConfig={editorConfig}
+        locale={locale}
         label={<FieldLabel htmlFor={fieldPath} icon={labelIcon} label={label} />}
         optimized={optimized}
       />
@@ -57,6 +59,7 @@ RichInputComponent.propTypes = {
    */
   description: PropTypes.string,
   optimized: PropTypes.bool,
+  locale: PropTypes.string,
   ...fieldCommonProps,
 };
 
