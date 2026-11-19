@@ -14,10 +14,16 @@ const FALLBACK_SRC = "/static/images/square-placeholder.png";
  * Primary UI Image component providing a fallback url if src one is not
  * able to be resolved. This is a thin layer on top of the <img> element.
  */
+const hasChildren = ({ children, content }) => children != null || content != null;
+
+// With children the caller owns the <img>, so there is nothing to preload
+const shouldLoadFallbackFirst = (requested, src, props) =>
+  !!requested && !!src && !hasChildren(props);
+
 export class Image extends Component {
   async componentDidMount() {
-    const { fallbackSrc = FALLBACK_SRC, loadFallbackFirst = false, src } = this.props;
-    if (loadFallbackFirst && src) {
+    const { fallbackSrc = FALLBACK_SRC, loadFallbackFirst, src, ...props } = this.props;
+    if (shouldLoadFallbackFirst(loadFallbackFirst, src, props)) {
       try {
         await axios.get(src);
         this.setSrc(this.myRef.current, src);
@@ -64,11 +70,13 @@ export class Image extends Component {
       className = "",
       src,
       fallbackSrc = FALLBACK_SRC,
-      loadFallbackFirst = false,
+      loadFallbackFirst: requested,
       ...UIprops
     } = this.props;
-    if (!src) {
-      // Nothing to load, so render the fallback directly instead of an empty <img>
+    const loadFallbackFirst = shouldLoadFallbackFirst(requested, src, UIprops);
+    if (!src && !hasChildren(UIprops)) {
+      // Nothing to load, so render the fallback directly instead of an empty <img>.
+      // Skipped when the caller provides its own <img> as children/content.
       if (!fallbackSrc) {
         return null;
       }
