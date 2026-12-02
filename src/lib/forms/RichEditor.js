@@ -6,94 +6,13 @@
  */
 import { Component, createRef } from "react";
 import PropTypes from "prop-types";
-import { Button, Message } from "semantic-ui-react";
+import { Button, Loader, Message } from "semantic-ui-react";
 import { FilesList } from "./FilesList";
 
 import { Editor } from "@hugerte/hugerte-react";
 
-// The HugeRTE global. This must be before other HugeRTE imports.
-import "hugerte/hugerte";
-
-// The DOM model
-import "hugerte/models/dom";
-
-// The default icons
-import "hugerte/icons/default";
-
-// The silver theme
-import "hugerte/themes/silver";
-
-// The oxide skin
-import "hugerte/skins/ui/oxide/skin.js";
-
-// The content skin provided by oxide
-import "hugerte/skins/ui/oxide/content.js";
-
-// The default content CSS
-import "hugerte/skins/content/default/content.js";
-
-// The plugins
-import "hugerte/plugins/table";
-import "hugerte/plugins/autoresize";
-import "hugerte/plugins/code";
-import "hugerte/plugins/codesample";
-import "hugerte/plugins/image";
-import "hugerte/plugins/link";
-import "hugerte/plugins/lists";
-import "hugerte/plugins/wordcount";
-import "hugerte/plugins/preview";
-
-// Maps Invenio locale codes to TinyMCE 6 language pack codes.
-// Source: tinymce-i18n/langs6, verified against invenio-i18n/translations.
-const localeMap = {
-  bg: "bg_BG",
-  fr: "fr_FR",
-  hu: "hu_HU",
-  ka: "ka_GE",
-  ko: "ko_KR",
-  no: "nb_NO",
-  pt: "pt_BR",
-  sv: "sv_SE",
-  zh_CN: "zh-Hans",
-  zh_TW: "zh-Hant",
-};
-
-const mapInvenioLocale = (locale) => {
-  return localeMap[locale] || locale;
-};
-
-const localeImports = {
-  ar: () => import("./locales/ar"),
-  bg_BG: () => import("./locales/bg_BG"),
-  ca: () => import("./locales/ca"),
-  cs: () => import("./locales/cs"),
-  da: () => import("./locales/da"),
-  de: () => import("./locales/de"),
-  el: () => import("./locales/el"),
-  es: () => import("./locales/es"),
-  et: () => import("./locales/et"),
-  fa: () => import("./locales/fa"),
-  fi: () => import("./locales/fi"),
-  fr_FR: () => import("./locales/fr_FR"),
-  hr: () => import("./locales/hr"),
-  hu_HU: () => import("./locales/hu_HU"),
-  it: () => import("./locales/it"),
-  ja: () => import("./locales/ja"),
-  ka_GE: () => import("./locales/ka_GE"),
-  ko_KR: () => import("./locales/ko_KR"),
-  lt: () => import("./locales/lt"),
-  nb_NO: () => import("./locales/nb_NO"),
-  pl: () => import("./locales/pl"),
-  pt_BR: () => import("./locales/pt_BR"),
-  ro: () => import("./locales/ro"),
-  ru: () => import("./locales/ru"),
-  sk: () => import("./locales/sk"),
-  sv_SE: () => import("./locales/sv_SE"),
-  tr: () => import("./locales/tr"),
-  uk: () => import("./locales/uk"),
-  "zh-Hans": () => import("./locales/zh-Hans"),
-  "zh-Hant": () => import("./locales/zh-Hant"),
-};
+const loadHugerte = (locale) =>
+  import("./hugerte").then(({ loadLanguage }) => loadLanguage(locale));
 
 // Make content inside the editor look identical to how we will render it across the site.
 // hugerte runs within an iframe, so we cannot style it with page-wide CSS styles as normal.
@@ -133,67 +52,41 @@ export class RichEditor extends Component {
   constructor(props) {
     super(props);
 
-    const htmlLang =
-      typeof document !== "undefined" ? document.documentElement?.getAttribute("lang") : undefined;
-    const effectiveLocale = props.locale || htmlLang;
-    const mapped = mapInvenioLocale(effectiveLocale);
     this.state = {
       fileErrors: [],
-      detectedLocale: htmlLang || undefined,
-      localeLoaded: !mapped || mapped === "en",
+      editorLoaded: false,
+      editorLoadFailed: false,
+      language: undefined,
     };
 
     this.editorRef = createRef();
     this.editorDialogRef = createRef();
   }
 
-  loadLocale = (locale) => {
-    const mapped = mapInvenioLocale(locale);
-    if (!mapped || mapped === "en") {
-      this.setState({ localeLoaded: true });
-      return;
-    }
-    const importFn = localeImports[mapped];
-    if (!importFn) {
-      this.setState({ localeLoaded: true });
-      return;
-    }
-    this.setState({ localeLoaded: false });
-    importFn()
-      .then(() => this.setState({ localeLoaded: true }))
-      .catch(() => this.setState({ localeLoaded: true }));
+  componentDidMount() {
+    this.loadEditor();
+  }
+
+  componentDidUpdate(prevProps) {
+    const { locale } = this.props;
+    if (prevProps.locale !== locale) this.loadEditor();
+  }
+
+  currentLocale = () => {
+    const { locale } = this.props;
+    return locale || document.documentElement.lang;
   };
 
-  componentDidUpdate(prevProps, prevState) {
-    const prevLocale = mapInvenioLocale(prevProps.locale || prevState.detectedLocale);
-    const nextLocale = mapInvenioLocale(this.props.locale || this.state.detectedLocale);
-    if (prevLocale !== nextLocale) {
-      this.loadLocale(this.props.locale || this.state.detectedLocale);
-    }
-  }
-
-  componentDidMount() {
-    if (typeof document === "undefined") return;
-    const htmlEl = document.documentElement;
-    this._langObserver = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.attributeName === "lang") {
-          const newLang = htmlEl.getAttribute("lang");
-          if (newLang !== this.state.detectedLocale) {
-            this.setState({ detectedLocale: newLang || undefined });
-          }
-        }
-      }
-    });
-    this._langObserver.observe(htmlEl, { attributes: true });
-    this.loadLocale(this.props.locale || this.state.detectedLocale);
-  }
-
-  componentWillUnmount() {
-    if (this._langObserver) {
-      this._langObserver.disconnect();
-    }
-  }
+  loadEditor = () => {
+    const locale = this.currentLocale();
+    loadHugerte(locale)
+      .then((language) => {
+        // ignore a load that a later locale change has superseded
+        if (locale === this.currentLocale())
+          this.setState({ editorLoaded: true, language });
+      })
+      .catch(() => this.setState({ editorLoadFailed: true }));
+  };
 
   addToFileErrors = (filename, error) => {
     this.setState((prevState) => ({
@@ -446,11 +339,8 @@ export class RichEditor extends Component {
       onEditorChange,
       files,
       onInit,
-      locale,
     } = this.props;
-    const { fileErrors, detectedLocale, localeLoaded } = this.state;
-    const effectiveLocale = locale || detectedLocale;
-    const mappedLocale = mapInvenioLocale(effectiveLocale);
+    const { fileErrors, editorLoaded, editorLoadFailed, language } = this.state;
     const attachFilesEnabled = files !== undefined;
     let config = {
       branding: false,
@@ -485,7 +375,7 @@ export class RichEditor extends Component {
         { title: "New window", value: "_blank" },
       ],
       allow_unsafe_link_target: false,
-      language: mappedLocale,
+      language,
       setup: (editor) => {
         this.registerCustomPreviewButton(editor);
         if (attachFilesEnabled) {
@@ -526,22 +416,29 @@ export class RichEditor extends Component {
 
     return (
       <>
-        <Editor
-          key={id ? `${id}:${effectiveLocale}:${localeLoaded}` : `${effectiveLocale}:${localeLoaded}`}
-          initialValue={initialValue}
-          value={inputValue}
-          init={config}
-          id={id}
-          disabled={disabled}
-          onBlur={onBlur}
-          onFocus={onFocus}
-          onChange={onChange}
-          onEditorChange={onEditorChange}
-          onInit={(event, editor) => {
-            this.editorRef.current = editor;
-            onInit && onInit(event, editor);
-          }}
-        />
+        {editorLoadFailed && (
+          <Message negative content="The editor could not be loaded." />
+        )}
+        {!editorLoaded && !editorLoadFailed && <Loader active inline="centered" />}
+        {editorLoaded && (
+          <Editor
+            // HugeRTE cannot switch language on a live editor, so remount it
+            key={language ?? "en"}
+            initialValue={initialValue}
+            value={inputValue}
+            init={config}
+            id={id}
+            disabled={disabled}
+            onBlur={onBlur}
+            onFocus={onFocus}
+            onChange={onChange}
+            onEditorChange={onEditorChange}
+            onInit={(event, editor) => {
+              this.editorRef.current = editor;
+              onInit && onInit(event, editor);
+            }}
+          />
+        )}
         {attachFilesEnabled && (
           <>
             {fileErrors.length > 0 && (
