@@ -6,42 +6,13 @@
  */
 import { Component, createRef } from "react";
 import PropTypes from "prop-types";
-import { Button, Message } from "semantic-ui-react";
+import { Button, Loader, Message } from "semantic-ui-react";
 import { FilesList } from "./FilesList";
 
 import { Editor } from "@hugerte/hugerte-react";
 
-// The HugeRTE global. This must be before other HugeRTE imports.
-import "hugerte/hugerte";
-
-// The DOM model
-import "hugerte/models/dom";
-
-// The default icons
-import "hugerte/icons/default";
-
-// The silver theme
-import "hugerte/themes/silver";
-
-// The oxide skin
-import "hugerte/skins/ui/oxide/skin.js";
-
-// The content skin provided by oxide
-import "hugerte/skins/ui/oxide/content.js";
-
-// The default content CSS
-import "hugerte/skins/content/default/content.js";
-
-// The plugins
-import "hugerte/plugins/table";
-import "hugerte/plugins/autoresize";
-import "hugerte/plugins/code";
-import "hugerte/plugins/codesample";
-import "hugerte/plugins/image";
-import "hugerte/plugins/link";
-import "hugerte/plugins/lists";
-import "hugerte/plugins/wordcount";
-import "hugerte/plugins/preview";
+const loadHugerte = (locale) =>
+  import("./hugerte").then(({ loadLanguage }) => loadLanguage(locale));
 
 // Make content inside the editor look identical to how we will render it across the site.
 // hugerte runs within an iframe, so we cannot style it with page-wide CSS styles as normal.
@@ -83,11 +54,39 @@ export class RichEditor extends Component {
 
     this.state = {
       fileErrors: [],
+      editorLoaded: false,
+      editorLoadFailed: false,
+      language: undefined,
     };
 
     this.editorRef = createRef();
     this.editorDialogRef = createRef();
   }
+
+  componentDidMount() {
+    this.loadEditor();
+  }
+
+  componentDidUpdate(prevProps) {
+    const { locale } = this.props;
+    if (prevProps.locale !== locale) this.loadEditor();
+  }
+
+  currentLocale = () => {
+    const { locale } = this.props;
+    return locale || document.documentElement.lang;
+  };
+
+  loadEditor = () => {
+    const locale = this.currentLocale();
+    loadHugerte(locale)
+      .then((language) => {
+        // ignore a load that a later locale change has superseded
+        if (locale === this.currentLocale())
+          this.setState({ editorLoaded: true, language });
+      })
+      .catch(() => this.setState({ editorLoadFailed: true }));
+  };
 
   addToFileErrors = (filename, error) => {
     this.setState((prevState) => ({
@@ -341,7 +340,7 @@ export class RichEditor extends Component {
       files,
       onInit,
     } = this.props;
-    const { fileErrors } = this.state;
+    const { fileErrors, editorLoaded, editorLoadFailed, language } = this.state;
     const attachFilesEnabled = files !== undefined;
     let config = {
       branding: false,
@@ -376,6 +375,7 @@ export class RichEditor extends Component {
         { title: "New window", value: "_blank" },
       ],
       allow_unsafe_link_target: false,
+      language,
       setup: (editor) => {
         this.registerCustomPreviewButton(editor);
         if (attachFilesEnabled) {
@@ -416,21 +416,29 @@ export class RichEditor extends Component {
 
     return (
       <>
-        <Editor
-          initialValue={initialValue}
-          value={inputValue}
-          init={config}
-          id={id}
-          disabled={disabled}
-          onBlur={onBlur}
-          onFocus={onFocus}
-          onChange={onChange}
-          onEditorChange={onEditorChange}
-          onInit={(event, editor) => {
-            this.editorRef.current = editor;
-            onInit && onInit(event, editor);
-          }}
-        />
+        {editorLoadFailed && (
+          <Message negative content="The editor could not be loaded." />
+        )}
+        {!editorLoaded && !editorLoadFailed && <Loader active inline="centered" />}
+        {editorLoaded && (
+          <Editor
+            // HugeRTE cannot switch language on a live editor, so remount it
+            key={language ?? "en"}
+            initialValue={initialValue}
+            value={inputValue}
+            init={config}
+            id={id}
+            disabled={disabled}
+            onBlur={onBlur}
+            onFocus={onFocus}
+            onChange={onChange}
+            onEditorChange={onEditorChange}
+            onInit={(event, editor) => {
+              this.editorRef.current = editor;
+              onInit && onInit(event, editor);
+            }}
+          />
+        )}
         {attachFilesEnabled && (
           <>
             {fileErrors.length > 0 && (
@@ -482,4 +490,5 @@ RichEditor.propTypes = {
   onFilesChange: PropTypes.func,
   onFileUpload: PropTypes.func,
   onFileDelete: PropTypes.func,
+  locale: PropTypes.string,
 };

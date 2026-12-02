@@ -10,26 +10,33 @@ import resolve from "@rollup/plugin-node-resolve";
 import localResolve from "rollup-plugin-local-resolve";
 import peerDepsExternal from "rollup-plugin-peer-deps-external";
 import postcss from "rollup-plugin-postcss";
-import pkg from "./package.json";
 
 export default {
   input: "src/lib/index.js",
   output: [
     {
-      file: pkg.main,
+      dir: "dist/cjs",
+      entryFileNames: "index.js",
       format: "cjs",
       sourcemap: true,
       exports: "named",
       strict: false,
     },
     {
-      file: pkg.module,
+      dir: "dist/esm",
+      entryFileNames: "index.js",
       format: "esm",
       exports: "named",
       sourcemap: true,
     },
   ],
   plugins: [
+    // Keep `import()` native in the CJS build too (rollup 2 rewrites it to `require`), so the
+    // consuming bundler splits HugeRTE and each language pack into chunks loaded on demand.
+    {
+      name: "keep-dynamic-import",
+      renderDynamicImport: () => ({ left: "import(", right: ")" }),
+    },
     peerDepsExternal(),
     postcss({
       plugins: [],
