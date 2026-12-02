@@ -49,6 +49,27 @@ it("renders nothing when there is no src and no fallback", () => {
   act(() => root.unmount());
 });
 
+it.each([
+  ["unwrapped", {}, (div) => div.querySelector("img")],
+  ["wrapped", { wrapped: true }, (div) => div.firstChild],
+])(
+  "swaps in the src once loadFallbackFirst resolves (%s)",
+  async (_, props, classHolder) => {
+    axios.get.mockResolvedValue({});
+    const { div, root } = render(
+      <Image src="/logo.png" fallbackSrc="/fallback.png" loadFallbackFirst {...props} />
+    );
+    expect(classHolder(div).classList).toContain("fallback_image");
+
+    await act(async () => {});
+    const img = div.querySelector("img");
+    expect(img.getAttribute("src")).toBe("/logo.png");
+    expect(img.getAttribute("alt")).toBe("");
+    expect(classHolder(div).classList).not.toContain("fallback_image");
+    act(() => root.unmount());
+  }
+);
+
 describe("load and error handling", () => {
   // load/error don't bubble, so they are dispatched on the <img> itself
   const fire = (el, type) => act(() => el.dispatchEvent(new Event(type)));
