@@ -1,5 +1,10 @@
 # Changes
 
+Version 5.1.1 (released 2026-12-02)
+
+- fix: swap in src after preload for wrapped images
+- fix(image): keep caller-provided children without src
+
 Version 5.1.0 (released 2026-11-18)
 
 - fix(Image): remove placeholder class after load
