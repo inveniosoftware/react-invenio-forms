@@ -26,7 +26,14 @@ export class Image extends Component {
     if (shouldLoadFallbackFirst(loadFallbackFirst, src, props)) {
       try {
         await axios.get(src);
-        this.setSrc(this.myRef.current, src);
+        const img = this.myRef.current;
+        this.setSrc(
+          img.classList.contains("fallback_image") ? img : img.parentElement,
+          src
+        );
+        if (props.alt === undefined) {
+          img.alt = "";
+        }
       } catch (error) {
         // Fallback image is already loaded
         console.warn(`
