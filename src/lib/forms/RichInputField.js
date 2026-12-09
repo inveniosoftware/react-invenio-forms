@@ -23,6 +23,7 @@ export class RichInputField extends Component {
       editorConfig = undefined,
       disabled = false,
       optimized = false,
+      locale = undefined,
     } = this.props;
     const value = getIn(formikBag.form.values, fieldPath, "");
     const initialValue = getIn(formikBag.form.initialValues, fieldPath, "");
@@ -49,9 +50,10 @@ export class RichInputField extends Component {
         ) : (
           <RichEditor
             initialValue={initialValue}
-            inputValue={() => value} // () =>  To avoid re-rendering
+            inputValue={value}
             optimized={optimized}
             editorConfig={editorConfig}
+            locale={locale}
             onChange={(event, editor) => {
               setEditorValue(editor);
             }}
@@ -90,4 +92,5 @@ RichInputField.propTypes = {
   editorConfig: PropTypes.object,
   disabled: PropTypes.bool,
   helpText: PropTypes.string,
+  locale: PropTypes.string,
 };
