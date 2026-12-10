@@ -1,5 +1,12 @@
 # Changes
 
+Version 4.17.7 (release 2026-12-10)
+
+- fix: pin npm to version 11
+- chore: bump hugerte version
+- fix: import hugerte css during bundling instead of fetching
+- feat: switch from tinymce to hugerte
+
 Version 4.17.6 (release 2026-07-07)
 
 - fix: file preview not showing for S3 instances
