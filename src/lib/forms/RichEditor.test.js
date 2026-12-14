@@ -6,9 +6,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { RichEditor } from "./RichEditor";
-import { loadLanguage } from "./hugerte";
+import { loadLangPack } from "./hugerte";
 
-jest.mock("./hugerte", () => ({ loadLanguage: jest.fn() }));
+jest.mock("./hugerte", () => ({ loadLangPack: jest.fn() }));
 jest.mock("@hugerte/hugerte-react", () => ({
   // eslint-disable-next-line react/prop-types
   Editor: ({ init }) => <div className="editor" data-language={init.language ?? ""} />,
@@ -16,7 +16,7 @@ jest.mock("@hugerte/hugerte-react", () => ({
 
 let container;
 let root;
-// lets the lazy import and loadLanguage promises settle
+// lets the lazy import and loadLangPack promises settle
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 const editor = () => container.querySelector(".editor");
 
@@ -31,13 +31,13 @@ afterEach(() => act(() => root.unmount()));
 it("shows a loader until HugeRTE is loaded, then the editor in the page language", async () => {
   document.documentElement.lang = "cs";
   let finishLoading;
-  loadLanguage.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+  loadLangPack.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
 
   act(() => root.render(<RichEditor />));
   await settle();
   expect(container.querySelector(".ui.loader")).not.toBeNull();
   expect(editor()).toBeNull();
-  expect(loadLanguage).toHaveBeenCalledWith("cs");
+  expect(loadLangPack).toHaveBeenCalledWith("cs");
 
   finishLoading("cs");
   await settle();
@@ -47,27 +47,34 @@ it("shows a loader until HugeRTE is loaded, then the editor in the page language
 
 it("prefers the locale prop and reloads when it changes", async () => {
   document.documentElement.lang = "en";
-  loadLanguage.mockImplementation((locale) =>
+  loadLangPack.mockImplementation((locale) =>
     Promise.resolve(locale === "sv" ? "sv_SE" : locale)
   );
 
   act(() => root.render(<RichEditor locale="sv" />));
   await settle();
-  expect(loadLanguage).toHaveBeenLastCalledWith("sv");
+  expect(loadLangPack).toHaveBeenLastCalledWith("sv");
   expect(editor().dataset.language).toBe("sv_SE");
 
   act(() => root.render(<RichEditor locale="de" />));
   await settle();
-  expect(loadLanguage).toHaveBeenLastCalledWith("de");
+  expect(loadLangPack).toHaveBeenLastCalledWith("de");
   expect(editor().dataset.language).toBe("de");
 });
 
 it("shows an error when HugeRTE cannot be loaded", async () => {
-  loadLanguage.mockRejectedValue(new Error("chunk failed"));
+  const error = new Error("chunk failed");
+  loadLangPack.mockRejectedValue(error);
+  const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
 
   act(() => root.render(<RichEditor />));
   await settle();
   expect(editor()).toBeNull();
   expect(container.querySelector(".ui.loader")).toBeNull();
   expect(container.textContent).toContain("The editor could not be loaded.");
+  expect(consoleError).toHaveBeenCalledWith(
+    "Failed to load the rich text editor",
+    error
+  );
+  consoleError.mockRestore();
 });

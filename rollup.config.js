@@ -37,6 +37,17 @@ export default {
       name: "keep-dynamic-import",
       renderDynamicImport: () => ({ left: "import(", right: ")" }),
     },
+    // HugeRTE docs: use the TinyMCE 6 language packs with `tinymce` replaced by `hugerte`.
+    {
+      name: "hugerte-langs",
+      transform(code, id) {
+        if (!id.includes("/tinymce-i18n/langs6/")) return null;
+        return {
+          code: code.replace(/\btinymce\.addI18n\(/g, "window.hugerte.addI18n("),
+          map: null,
+        };
+      },
+    },
     peerDepsExternal(),
     postcss({
       plugins: [],

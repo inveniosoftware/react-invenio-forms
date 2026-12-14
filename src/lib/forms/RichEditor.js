@@ -12,7 +12,7 @@ import { FilesList } from "./FilesList";
 import { Editor } from "@hugerte/hugerte-react";
 
 const loadHugerte = (locale) =>
-  import("./hugerte").then(({ loadLanguage }) => loadLanguage(locale));
+  import("./hugerte").then(({ loadLangPack }) => loadLangPack(locale));
 
 // Make content inside the editor look identical to how we will render it across the site.
 // hugerte runs within an iframe, so we cannot style it with page-wide CSS styles as normal.
@@ -85,7 +85,10 @@ export class RichEditor extends Component {
         if (locale === this.currentLocale())
           this.setState({ editorLoaded: true, language });
       })
-      .catch(() => this.setState({ editorLoadFailed: true }));
+      .catch((error) => {
+        console.error("Failed to load the rich text editor", error);
+        this.setState({ editorLoadFailed: true });
+      });
   };
 
   addToFileErrors = (filename, error) => {
