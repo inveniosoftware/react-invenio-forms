@@ -10,8 +10,15 @@ import { loadLangPack } from "./hugerte";
 
 jest.mock("./hugerte", () => ({ loadLangPack: jest.fn() }));
 jest.mock("@hugerte/hugerte-react", () => ({
-  // eslint-disable-next-line react/prop-types
-  Editor: ({ init }) => <div className="editor" data-language={init.language ?? ""} />,
+  /* eslint-disable react/prop-types */
+  Editor: ({ init, value }) => (
+    <div
+      className="editor"
+      data-language={init.language ?? ""}
+      data-value={JSON.stringify(value)}
+    />
+  ),
+  /* eslint-enable react/prop-types */
 }));
 
 let container;
@@ -60,6 +67,18 @@ it("prefers the locale prop and reloads when it changes", async () => {
   await settle();
   expect(loadLangPack).toHaveBeenLastCalledWith("de");
   expect(editor().dataset.language).toBe("de");
+});
+
+it("passes a string inputValue to the editor, but never a function", async () => {
+  loadLangPack.mockResolvedValue(undefined);
+
+  act(() => root.render(<RichEditor inputValue="<p>text</p>" />));
+  await settle();
+  expect(editor().dataset.value).toBe('"<p>text</p>"');
+
+  act(() => root.render(<RichEditor inputValue={() => "<p>text</p>"} />));
+  await settle();
+  expect(editor().dataset.value).toBe("null");
 });
 
 it("shows an error when HugeRTE cannot be loaded", async () => {

@@ -428,7 +428,9 @@ export class RichEditor extends Component {
             // HugeRTE cannot switch language on a live editor, so remount it
             key={language ?? "en"}
             initialValue={initialValue}
-            value={inputValue}
+            // Callers pass a function to keep the editor uncontrolled, but hugerte-react would
+            // restore it as content after each edit and throw. null leaves the content alone.
+            value={typeof inputValue === "function" ? null : inputValue}
             init={config}
             id={id}
             disabled={disabled}
